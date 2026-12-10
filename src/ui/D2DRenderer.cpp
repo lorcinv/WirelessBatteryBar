@@ -220,19 +220,22 @@ bool Renderer::bar(Surface& s, unsigned dpi, const std::vector<DeviceState>& dev
     for (int i = 0; i < layout.visible && static_cast<size_t>(i) < devices.size(); ++i, x += 118) {
         const auto& d = devices[i];
         const auto level = levelColor(d, true, config.lowBatteryThreshold);
-        const auto ink = d.charging && !validPercent(d.percent) ? level :
-            d.percent < config.lowBatteryThreshold && !d.charging ? rgb(0xFF8585) : rgb(0xFFFFFF);
+        const bool low = d.percent < config.lowBatteryThreshold && !d.charging && validPercent(d.percent);
+        auto barFill = level;
+        barFill.a = low ? .90f : .78f;
+        const auto ink = d.charging && !validPercent(d.percent) ? rgb(0x88BCD4, .92f) :
+            low ? rgb(0xE88888, .95f) : rgb(0xFFFFFF, .90f);
         const float y = mid - 8;
-        c.device(d.kind, x + 8.4f, y + .9f, 16, rgb(0,.65f));
-        c.device(d.kind, x + 8, y, 16, rgb(0xFFFFFF));
-        if (d.charging) c.lightning(x + 19, y + 7, level);
-        c.fill(rect(x + 29.5f, mid - 4.5f, 33, 9), rgb(0,.38f), 4.5f);
-        c.progress(d, rect(x + 30, mid - 4, 32, 8), rgb(0xFFFFFF,.25f), level);
+        c.device(d.kind, x + 8.4f, y + .9f, 16, rgb(0, .55f));
+        c.device(d.kind, x + 8, y, 16, rgb(0xFFFFFF, .88f));
+        if (d.charging) c.lightning(x + 19, y + 7, barFill);
+        c.fill(rect(x + 29.5f, mid - 3.5f, 33, 7), rgb(0, .28f), 3.5f);
+        c.progress(d, rect(x + 30, mid - 3, 32, 6), rgb(0xFFFFFF, .16f), barFill);
         const auto p = percentLabel(d);
-        c.text(p, rect(x + 66.8f, mid - 9.8f, 46, 21), rgb(0,.48f), 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING, false);
-        c.text(p, rect(x + 66.45f, mid - 9.2f, 46, 21), rgb(0,.70f), 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING, false);
+        c.text(p, rect(x + 66.8f, mid - 9.8f, 46, 21), rgb(0, .42f), 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING, false);
+        c.text(p, rect(x + 66.45f, mid - 9.2f, 46, 21), rgb(0, .62f), 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING, false);
         c.text(p, rect(x + 65.8f, mid - 10.5f, 47, 21), ink, 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING, false);
-        if (i + 1 < layout.visible) c.circle(x + 114, mid, .75f, .75f, rgb(0xFFFFFF,.28f), true);
+        if (i + 1 < layout.visible) c.circle(x + 114, mid, .75f, .75f, rgb(0xFFFFFF, .22f), true);
     }
     if (layout.hidden) {
         const auto badge = rect(x + 1, mid - 9, size.width - x - 5, 18);

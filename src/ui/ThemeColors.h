@@ -22,10 +22,10 @@ inline Palette colors(bool dark) {
         rgb(0xFFFFFF,.90f), rgb(0x192941,.15f), rgb(0x0F172A,.07f), rgb(0x0069B4,.13f), rgb(0x005D9B), rgb(0xF4F6FA)};
 }
 inline D2D1_COLOR_F levelColor(const DeviceReading& d, bool dark, int threshold) {
-    if (d.charging) return rgb(dark ? 0x38BDF8 : 0x007DAA);
-    if (d.percent < threshold) return rgb(dark ? 0xF87171 : 0xDC2626);
-    if (d.percent >= 50) return rgb(dark ? 0x4ADE80 : 0x16A34A);
-    if (d.percent > 20) return rgb(dark ? 0xFBBF24 : 0xD97706);
-    return rgb(dark ? 0xFB923C : 0xEA580C);
+    if (d.charging) return rgb(dark ? 0x74AAC4 : 0x3B7EA1);
+    if (d.percent < threshold) return rgb(dark ? 0xDF7A7A : 0xC24A4A);
+    if (d.percent >= 50) return rgb(dark ? 0x7CB594 : 0x478E6B);
+    if (d.percent > 20) return rgb(dark ? 0xCFA96E : 0xB3833A);
+    return rgb(dark ? 0xD18A67 : 0xBC6A41);
 }
 }
