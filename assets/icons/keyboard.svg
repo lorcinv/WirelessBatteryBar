@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Minimalist compact wireless mechanical keyboard -->
+  <rect x="2.2" y="5.5" width="19.6" height="13" rx="3" />
+  <line x1="5.8" y1="9.2" x2="7.2" y2="9.2" />
+  <line x1="9.6" y1="9.2" x2="11.0" y2="9.2" />
+  <line x1="13.4" y1="9.2" x2="14.8" y2="9.2" />
+  <line x1="17.2" y1="9.2" x2="18.2" y2="9.2" />
+  <line x1="5.8" y1="12.2" x2="7.8" y2="12.2" />
+  <line x1="10.2" y1="12.2" x2="12.2" y2="12.2" />
+  <line x1="14.6" y1="12.2" x2="18.2" y2="12.2" />
+  <line x1="8.0" y1="15.2" x2="16.0" y2="15.2" />
+</svg>

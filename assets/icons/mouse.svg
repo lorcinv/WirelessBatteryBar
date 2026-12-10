@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Sleek ergonomic wireless mouse -->
+  <rect x="6" y="2.5" width="12" height="19" rx="6" />
+  <line x1="12" y1="6.2" x2="12" y2="10.2" stroke-width="2.1" />
+  <path d="M6.3 10.8 C8.5 11.4 15.5 11.4 17.7 10.8" stroke-width="1.35" opacity="0.65" />
+</svg>

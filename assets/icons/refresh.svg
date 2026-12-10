@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Balanced circular refresh arrow -->
+  <path d="M20.2 12.0 C20.2 16.53 16.53 20.2 12.0 20.2 C7.47 20.2 3.8 16.53 3.8 12.0 C3.8 7.47 7.47 3.8 12.0 3.8 C14.95 3.8 17.54 5.36 18.98 7.7" />
+  <polyline points="19.6,3.8 19.6,8.2 15.2,8.2" />
+</svg>

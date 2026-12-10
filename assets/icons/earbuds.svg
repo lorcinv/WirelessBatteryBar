@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Sleek TWS wireless earbuds (left & right bud with tapered stems) -->
+  <path d="M9.6 8.2 C9.6 5.6 7.9 4.0 5.9 4.0 C3.9 4.0 2.5 5.4 2.5 7.4 C2.5 9.2 3.8 10.6 5.8 10.6 L6.8 10.6 L6.8 18.2 C6.8 19.2 7.5 19.8 8.2 19.8 C8.9 19.8 9.6 19.2 9.6 18.2 Z" />
+  <circle cx="5.6" cy="7.3" r="0.85" fill="currentColor" stroke="none" />
+  <path d="M14.4 8.2 C14.4 5.6 16.1 4.0 18.1 4.0 C20.1 4.0 21.5 5.4 21.5 7.4 C21.5 9.2 20.2 10.6 18.2 10.6 L17.2 10.6 L17.2 18.2 C17.2 19.2 16.5 19.8 15.8 19.8 C15.1 19.8 14.4 19.2 14.4 18.2 Z" />
+  <circle cx="18.4" cy="7.3" r="0.85" fill="currentColor" stroke="none" />
+</svg>

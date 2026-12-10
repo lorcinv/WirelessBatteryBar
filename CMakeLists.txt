@@ -1,0 +1,55 @@
+cmake_minimum_required(VERSION 3.24)
+project(WirelessBatteryBar VERSION 3.0.0 LANGUAGES CXX RC)
+if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "WirelessBatteryBar requires the MSVC x64 toolchain")
+endif()
+# A localized cl.exe can emit UTF-8 dependency lines when CMake's initial probe used the system code page.
+if(CMAKE_GENERATOR STREQUAL "Ninja" AND CMAKE_CL_SHOWINCLUDES_PREFIX MATCHES "[^ -~]")
+    set(probe "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/wbb-include-probe")
+    file(WRITE "${probe}.h" "#pragma once\n")
+    file(WRITE "${probe}.cpp" "#include \"wbb-include-probe.h\"\n")
+    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" /nologo /showIncludes /utf-8 /c "/Fo${probe}.obj" "${probe}.cpp"
+                    OUTPUT_VARIABLE includes ERROR_VARIABLE includes ENCODING UTF-8)
+    if(includes MATCHES "(^|\n)([^\r\n]+: +)[^\r\n]*wbb-include-probe[.]h")
+        set(CMAKE_CL_SHOWINCLUDES_PREFIX "${CMAKE_MATCH_2}")
+    endif()
+endif()
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX WINVER=0x0A00 _WIN32_WINNT=0x0A00)
+add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/W4> $<$<COMPILE_LANGUAGE:CXX>:/utf-8> $<$<COMPILE_LANGUAGE:CXX>:/permissive->)
+set(svg_names mouse keyboard earbuds headset gamepad remote phone device header_battery bolt refresh settings rename pin_on pin_off)
+set(svg_header "#pragma once\n#include <array>\n#include <string_view>\nnamespace wbb::embedded { inline constexpr std::array<std::string_view, 15> svg = {\n")
+foreach(name IN LISTS svg_names)
+    set(svg_path "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/${name}.svg")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${svg_path}")
+    file(READ "${svg_path}" svg)
+    string(APPEND svg_header "R\"WBB_SVG(${svg})WBB_SVG\",\n")
+endforeach()
+string(APPEND svg_header "}; }\n")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedSvg.h" CONTENT "${svg_header}")
+add_library(BatteryCore STATIC
+    src/core/ConfigStore.cpp src/core/StartupManager.cpp src/core/AlertManager.cpp src/core/BatteryService.cpp
+    src/providers/HidUtil.cpp src/providers/HidProtocols.cpp src/providers/BluetoothPnpProvider.cpp
+    src/providers/BleGattProvider.cpp src/providers/AtkBitmouseProvider.cpp src/providers/CompxAtkProvider.cpp
+    src/providers/LogitechHidppProvider.cpp src/providers/RazerHidProvider.cpp src/providers/RongyuanHidProvider.cpp
+    src/providers/AulaByHidProvider.cpp src/providers/XInputProvider.cpp src/providers/HidBatteryIoctlProvider.cpp
+    src/taskbar/TaskbarLayout.cpp src/providers/XpPenAck05Provider.cpp)
+target_include_directories(BatteryCore PUBLIC src)
+target_link_libraries(BatteryCore PUBLIC setupapi cfgmgr32 hid ole32 shell32 runtimeobject windowsapp user32 advapi32 bthprops uuid)
+add_executable(WirelessBatteryBar WIN32 src/main.cpp src/app.rc src/taskbar/TaskbarObstacleScanner.cpp
+    src/taskbar/TaskbarBarWindow.cpp src/ui/D2DRenderer.cpp src/ui/SvgIcons.cpp src/ui/TooltipWindow.cpp src/ui/FlyoutWindow.cpp src/ui/TrayAndToast.cpp)
+target_include_directories(WirelessBatteryBar PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(WirelessBatteryBar PRIVATE BatteryCore d2d1 dwrite windowscodecs dwmapi uiautomationcore gdi32 comctl32)
+target_link_options(WirelessBatteryBar PRIVATE /OPT:REF /OPT:ICF /DYNAMICBASE /NXCOMPAT /MANIFEST:NO)
+set_source_files_properties(src/app.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/app.manifest")
+enable_testing()
+add_executable(WirelessBatteryBarTests tests/UnitTests.cpp src/ui/SvgIcons.cpp src/ui/D2DRenderer.cpp
+    src/ui/FlyoutWindow.cpp src/ui/TooltipWindow.cpp)
+target_include_directories(WirelessBatteryBarTests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(WirelessBatteryBarTests PRIVATE BatteryCore d2d1 dwrite windowscodecs dwmapi gdi32)
+add_test(NAME WirelessBatteryBarTests COMMAND WirelessBatteryBarTests)
+add_executable(WirelessBatteryBarDesktopHarness WIN32 tests/DesktopHarness.cpp)
+target_link_libraries(WirelessBatteryBarDesktopHarness PRIVATE ole32 user32 gdi32 dwmapi windowscodecs)

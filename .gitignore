@@ -1,0 +1,9 @@
+/build/
+/dist/
+/verification/
+/PLAN*.md
+/WORK_LOG.md
+/codex_*.md
+*.user
+*.suo
+*.log

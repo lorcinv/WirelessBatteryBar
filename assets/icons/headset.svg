@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Over-ear wireless headphones -->
+  <path d="M4.2 14.2 V12.0 C4.2 7.6 7.7 4.0 12.0 4.0 C16.3 4.0 19.8 7.6 19.8 12.0 V14.2" />
+  <rect x="2.8" y="12.5" width="4.4" height="7.2" rx="2.2" />
+  <rect x="16.8" y="12.5" width="4.4" height="7.2" rx="2.2" />
+</svg>
