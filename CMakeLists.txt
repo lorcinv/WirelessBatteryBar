@@ -38,7 +38,7 @@ add_library(BatteryCore STATIC
     src/providers/AulaByHidProvider.cpp src/providers/XInputProvider.cpp src/providers/HidBatteryIoctlProvider.cpp
     src/taskbar/TaskbarLayout.cpp src/providers/XpPenAck05Provider.cpp)
 target_include_directories(BatteryCore PUBLIC src)
-target_link_libraries(BatteryCore PUBLIC setupapi cfgmgr32 hid ole32 shell32 runtimeobject windowsapp user32 advapi32 bthprops uuid)
+target_link_libraries(BatteryCore PUBLIC setupapi cfgmgr32 hid ole32 shell32 runtimeobject windowsapp user32 advapi32 bthprops uuid dwmapi)
 add_executable(WirelessBatteryBar WIN32 src/main.cpp src/app.rc src/taskbar/TaskbarObstacleScanner.cpp
     src/taskbar/TaskbarBarWindow.cpp src/ui/D2DRenderer.cpp src/ui/SvgIcons.cpp src/ui/TooltipWindow.cpp src/ui/FlyoutWindow.cpp src/ui/TrayAndToast.cpp)
 target_include_directories(WirelessBatteryBar PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

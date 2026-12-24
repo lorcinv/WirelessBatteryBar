@@ -66,10 +66,33 @@ RECT TaskbarBarWindow::anchor() const {
     GetCursorPos(&point);
     return {point.x, point.y, point.x + 1, point.y + 1};
 }
+void TaskbarBarWindow::hide() {
+    if (shown()) {
+        tip_.hide();
+        KillTimer(window_, 1);
+        ShowWindow(window_, SW_HIDE);
+    }
+}
+bool TaskbarBarWindow::refreshVisibility() {
+    if (!window_ || !taskbar_ || !IsWindow(taskbar_)) {
+        hide();
+        return false;
+    }
+    const RECT queryRect = destination_.right > destination_.left ? destination_ : RECT{};
+    if (!taskbarVisible(taskbar_, queryRect)) {
+        hide();
+        return false;
+    }
+    if (shown()) {
+        seatAboveTaskbar(window_, taskbar_, false);
+        return false;
+    }
+    return true;
+}
 void TaskbarBarWindow::sync(const ObstacleMap& map, const std::vector<DeviceState>& devices, const Config& config, bool force) {
     taskbar_ = map.taskbar;
-    if (!window_ || !taskbar_ || !IsWindowVisible(taskbar_) || !map.ready || fullscreen(taskbar_)) {
-        if (shown()) { tip_.hide(); KillTimer(window_, 1); ShowWindow(window_, SW_HIDE); }
+    if (!window_ || !taskbar_ || !IsWindowVisible(taskbar_) || !map.ready || !taskbarVisible(taskbar_, {})) {
+        hide();
         return;
     }
     const auto dpi = GetDpiForWindow(taskbar_);
@@ -80,18 +103,27 @@ void TaskbarBarWindow::sync(const ObstacleMap& map, const std::vector<DeviceStat
         if (taskbarReading(d)) visible.push_back(d);
     const auto next = placeBar({map.bounds.left, map.bounds.right}, taken, dp(8), config.anchor, config.offsetX,
                                static_cast<int>(visible.size()), config.maxTaskbarDevices, dpi);
-    if (!next.width) { if (shown()) { KillTimer(window_, 1); ShowWindow(window_, SW_HIDE); } return; }
+    if (!next.width) { hide(); return; }
     const auto taskbarHeight = map.bounds.bottom - map.bounds.top;
     const auto monitor = MonitorFromWindow(taskbar_, MONITOR_DEFAULTTONULL);
     MONITORINFO screen{sizeof(screen)};
     if (!GetMonitorInfoW(monitor, &screen) || map.bounds.top >= screen.rcMonitor.bottom - 2 ||
         map.bounds.bottom <= screen.rcMonitor.top + 2 || taskbarHeight <= 4) {
-        if (shown()) { KillTimer(window_, 1); ShowWindow(window_, SW_HIDE); }
+        hide();
+        return;
+    }
+    const auto visibleTaskbarHeight = std::min(map.bounds.bottom, screen.rcMonitor.bottom) - std::max(map.bounds.top, screen.rcMonitor.top);
+    if (visibleTaskbarHeight < dp(20)) {
+        hide();
         return;
     }
     const auto height = std::min(static_cast<int>(taskbarHeight), dp(32));
     const auto top = map.bounds.top + (taskbarHeight - height) / 2;
     const RECT target{next.x, top, next.x + next.width, top + height};
+    if (!taskbarVisible(taskbar_, target)) {
+        hide();
+        return;
+    }
     const bool drawnBefore = shown();
     const bool sizeChanged = static_cast<int>(surface_.width) != next.width || surface_.height != height || dpi_ != dpi;
     const bool redraw = force || sizeChanged || devices_ != visible || config_.backdrop != config.backdrop ||
@@ -120,8 +152,7 @@ void TaskbarBarWindow::sync(const ObstacleMap& map, const std::vector<DeviceStat
         if (redraw || !drawnBefore) submit();
         else SetWindowPos(window_, nullptr, last_.left, last_.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     } else if (redraw) submit();
-    if (!drawnBefore && surface_.dc) ShowWindow(window_, SW_SHOWNOACTIVATE);
-    keepOrder();
+    seatAboveTaskbar(window_, taskbar_, !drawnBefore && surface_.dc);
 }
 void TaskbarBarWindow::animate() {
     const auto time = GetTickCount64() - animationStart_;
@@ -141,14 +172,6 @@ void TaskbarBarWindow::submit() {
     SIZE size{surface_.width, surface_.height};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     UpdateLayeredWindow(window_, nullptr, &destination, &size, surface_.dc, &source, 0, &blend, ULW_ALPHA);
-}
-void TaskbarBarWindow::keepOrder() const {
-    for (auto above = GetWindow(window_, GW_HWNDPREV); above; above = GetWindow(above, GW_HWNDPREV)) {
-        if (above == taskbar_) {
-            SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
-            return;
-        }
-    }
 }
 void TaskbarBarWindow::tooltip(int x) {
     const int index = static_cast<int>(static_cast<float>(x) * 96 / static_cast<float>(dpi_) / 118);

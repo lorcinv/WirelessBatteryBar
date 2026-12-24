@@ -368,6 +368,178 @@ void v3() {
     check(FlyoutWindowTest::create(flyout) && FlyoutWindowTest::counts(flyout) == std::pair{3u,3u},
         "Recreated window reapplies material and bounds even when theme is unchanged");
 }
+void visibilityAndZOrder() {
+    auto base = [] {
+        VisibilityInput in;
+        in.monitor = {0, 0, 2560, 1440};
+        in.taskbar = {0, 1392, 2560, 1440};
+        in.bar = {166, 1400, 400, 1432};
+        in.taskbarVisible = true;
+        in.taskbarCloaked = false;
+        in.taskbarTopmost = true;
+        return in;
+    };
+    auto isAbove = [](HWND target, HWND ref) {
+        for (HWND cur = GetWindow(ref, GW_HWNDPREV); cur; cur = GetWindow(cur, GW_HWNDPREV)) {
+            if (cur == target) return true;
+        }
+        return false;
+    };
+
+    // 1. Normal desktop
+    check(evaluateTaskbarVisible(base()), "Normal desktop keeps bar visible");
+
+    // 2. Maximized normal app in rcWork (not above taskbar)
+    check(evaluateTaskbarVisible(base()), "Maximized work-area app keeps bar visible");
+
+    // 3. Fullscreen D3D game
+    {
+        auto in = base();
+        in.qunsD3dFullscreen = true;
+        in.foregroundOnTaskbarMonitor = true;
+        check(!evaluateTaskbarVisible(in), "D3D fullscreen game on taskbar monitor hides bar");
+    }
+
+    // 4. Borderless fullscreen game (QUNS_BUSY + demoted taskbar)
+    {
+        auto in = base();
+        in.qunsBusy = true;
+        in.taskbarTopmost = false;
+        check(!evaluateTaskbarVisible(in), "Borderless fullscreen game hides bar");
+    }
+
+    // 5. Multi-monitor: fullscreen game above taskbar on Monitor 1 while Monitor 2 has focus
+    {
+        auto in = base();
+        in.foregroundCoversMonitor = false;
+        in.foregroundOnTaskbarMonitor = false;
+        const std::vector<CoveringWindow> above{{{0, 0, 2560, 1440}, false, false, false}};
+        in.windowsAboveTaskbar = above;
+        check(!evaluateTaskbarVisible(in), "Fullscreen game above Monitor 1 taskbar hides bar even when unfocused");
+    }
+
+    // 6. Multi-monitor: fullscreen video on Monitor 2 keeps Monitor 1 bar visible
+    {
+        auto in = base();
+        in.qunsD3dFullscreen = true;
+        in.foregroundOnTaskbarMonitor = false;
+        in.taskbarTopmost = true;
+        check(evaluateTaskbarVisible(in), "Fullscreen video on another monitor keeps primary bar visible");
+    }
+
+    // 7. Wide app window covering >=50% of taskbar width and full taskbar height
+    {
+        auto in = base();
+        const std::vector<CoveringWindow> above{{{0, 1392, 1300, 1440}, false, false, false}};
+        in.windowsAboveTaskbar = above;
+        check(!evaluateTaskbarVisible(in), "Wide window covering taskbar hides bar");
+    }
+
+    // 8. Non-slim app window overlapping >=50% of bar rect
+    {
+        auto in = base();
+        const std::vector<CoveringWindow> above{{{160, 900, 320, 1440}, false, false, false}};
+        in.windowsAboveTaskbar = above;
+        check(!evaluateTaskbarVisible(in), "Non-slim app window covering bar hides bar");
+    }
+
+    // 9. Slim taskbar widget beside/near taskbar
+    {
+        auto in = base();
+        const std::vector<CoveringWindow> above{{{160, 1396, 360, 1436}, false, false, true}};
+        in.windowsAboveTaskbar = above;
+        check(evaluateTaskbarVisible(in), "Slim widget near taskbar does not hide bar");
+    }
+
+    // 10. Full-monitor click-through overlay
+    {
+        auto in = base();
+        in.taskbarTopmost = false;
+        in.demotedMs = 1000;
+        const std::vector<CoveringWindow> above{{{0, 0, 2560, 1440}, false, true, false}};
+        in.windowsAboveTaskbar = above;
+        check(evaluateTaskbarVisible(in), "Click-through full-monitor overlay does not hide bar");
+    }
+
+    // 11. Transient menu / tooltip above taskbar
+    {
+        auto in = base();
+        const std::vector<CoveringWindow> above{{{0, 1200, 2560, 1440}, true, false, false}};
+        in.windowsAboveTaskbar = above;
+        check(evaluateTaskbarVisible(in), "Transient menu or tooltip above taskbar does not hide bar");
+    }
+
+    // 12. Win-key shellSummoned over fullscreen game
+    {
+        auto in = base();
+        in.shellSummoned = true;
+        in.qunsD3dFullscreen = true;
+        in.taskbarTopmost = false;
+        check(evaluateTaskbarVisible(in), "Win-key shell summon keeps bar visible over game taskbar");
+    }
+
+    // 13. Brief Win+D demotion vs sustained demotion
+    {
+        auto in = base();
+        in.taskbarTopmost = false;
+        in.demotedMs = 300;
+        check(evaluateTaskbarVisible(in), "Brief Win+D demotion keeps bar visible");
+        in.demotedMs = 800;
+        check(!evaluateTaskbarVisible(in), "Sustained taskbar demotion hides bar");
+    }
+
+    // 14. Auto-hid / offscreen taskbar and cloaked taskbar
+    {
+        auto in = base();
+        in.taskbar = {0, 1438, 2560, 1486};
+        check(!evaluateTaskbarVisible(in), "Auto-hid offscreen taskbar hides bar");
+        auto cloaked = base();
+        cloaked.taskbarCloaked = true;
+        check(!evaluateTaskbarVisible(cloaked), "Cloaked taskbar hides bar");
+    }
+
+    // Offscreen Win32 Z-order test for seatAboveTaskbar
+    const HINSTANCE inst = GetModuleHandleW(nullptr);
+    constexpr wchar_t cls[] = L"WirelessBatteryBar.ZOrderTest";
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.hInstance = inst;
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.lpszClassName = cls;
+    RegisterClassExW(&wc);
+    auto makeWin = [&](DWORD ex) {
+        return CreateWindowExW(ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, cls, L"", WS_POPUP | WS_VISIBLE,
+                               -20000, -20000, 100, 40, nullptr, nullptr, inst, nullptr);
+    };
+    HWND fakeTaskbar = makeWin(WS_EX_TOPMOST);
+    HWND fakeTopApp = makeWin(WS_EX_TOPMOST);
+    HWND fakeBar = makeWin(WS_EX_TOPMOST);
+    check(fakeTaskbar && fakeTopApp && fakeBar, "Offscreen Z-order test windows created");
+    if (fakeTaskbar && fakeTopApp && fakeBar) {
+        constexpr UINT zFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        SetWindowPos(fakeTaskbar, HWND_TOPMOST, 0, 0, 0, 0, zFlags);
+        SetWindowPos(fakeTopApp, HWND_TOPMOST, 0, 0, 0, 0, zFlags);
+        SetWindowPos(fakeBar, HWND_TOPMOST, 0, 0, 0, 0, zFlags);
+        seatAboveTaskbar(fakeBar, fakeTaskbar, false);
+        check(isAbove(fakeBar, fakeTaskbar) && isAbove(fakeTopApp, fakeBar),
+              "seatAboveTaskbar places bar strictly between taskbar and topmost app above it");
+
+        SetWindowPos(fakeTaskbar, HWND_NOTOPMOST, 0, 0, 0, 0, zFlags);
+        seatAboveTaskbar(fakeBar, fakeTaskbar, false);
+        check((GetWindowLongPtrW(fakeBar, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0,
+              "seatAboveTaskbar demotes bar when taskbar loses WS_EX_TOPMOST");
+
+        SetWindowPos(fakeTaskbar, HWND_TOPMOST, 0, 0, 0, 0, zFlags);
+        SetWindowPos(fakeTopApp, HWND_TOPMOST, 0, 0, 0, 0, zFlags);
+        seatAboveTaskbar(fakeBar, fakeTaskbar, false);
+        check((GetWindowLongPtrW(fakeBar, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 &&
+              isAbove(fakeBar, fakeTaskbar) && isAbove(fakeTopApp, fakeBar),
+              "seatAboveTaskbar restores bar topmost band above taskbar and below app above it");
+    }
+    if (fakeBar) DestroyWindow(fakeBar);
+    if (fakeTopApp) DestroyWindow(fakeTopApp);
+    if (fakeTaskbar) DestroyWindow(fakeTaskbar);
+    UnregisterClassW(cls, inst);
+}
 }
 int main() {
     protocols();
@@ -377,6 +549,7 @@ int main() {
     config();
     v2();
     v3();
+    visibilityAndZOrder();
     std::cout << passed << " passed, " << failed << " failed\n";
     return failed ? 1 : 0;
 }

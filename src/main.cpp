@@ -18,7 +18,7 @@ using namespace wbb;
 namespace {
 constexpr wchar_t HostClass[] = L"WirelessBatteryBar.Host";
 constexpr UINT BatteryReady = WM_APP + 1, ObstaclesReady = WM_APP + 2, TrayMessage = WM_APP + 3;
-constexpr UINT RefreshTimer = 1, MetricsStart = 2, MetricsEnd = 3, TrayTimer = 4, LayoutTimer = 6;
+constexpr UINT RefreshTimer = 1, MetricsStart = 2, MetricsEnd = 3, TrayTimer = 4, LayoutTimer = 6, VisibilityTimer = 7;
 void output(std::wstring_view value) {
     auto stream = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD mode{}, count{};
@@ -79,12 +79,17 @@ public:
         devNotify_ = RegisterDeviceNotificationW(hwnd_, &filter, DEVICE_NOTIFY_WINDOW_HANDLE | DEVICE_NOTIFY_ALL_INTERFACE_CLASSES);
         foreground_ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, foreground,
                                       0, 0, WINEVENT_OUTOFCONTEXT);
+        moveSizeEnd_ = SetWinEventHook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, nullptr, foreground,
+                                       0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        minimize_ = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, foreground,
+                                    0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         foregroundHost_ = hwnd_;
         devices_ = updateDevices({}, config_);
         service_->setPollInterval(config_.pollIntervalSeconds);
         service_->start();
         scan(true);
         SetTimer(hwnd_, RefreshTimer, 1000, nullptr);
+        SetTimer(hwnd_, VisibilityTimer, 250, nullptr);
         if (!metricPath_.empty()) {
             SetTimer(hwnd_, MetricsStart, 5500, nullptr);
             SetTimer(hwnd_, MetricsEnd, 45500, nullptr);
@@ -98,6 +103,8 @@ public:
         }
         if (devNotify_) UnregisterDeviceNotification(devNotify_);
         if (foreground_) UnhookWinEvent(foreground_);
+        if (moveSizeEnd_) UnhookWinEvent(moveSizeEnd_);
+        if (minimize_) UnhookWinEvent(minimize_);
         if (taskbarEvents_) UnhookWinEvent(taskbarEvents_);
         foregroundHost_ = nullptr;
         shellTaskbar_ = nullptr;
@@ -125,8 +132,12 @@ private:
         if (!foregroundHost_ || !shellTaskbar_ || !window || object < OBJID_CLIENT ||
             (event != EVENT_OBJECT_REORDER && event != EVENT_OBJECT_LOCATIONCHANGE &&
              event != EVENT_OBJECT_SHOW && event != EVENT_OBJECT_HIDE)) return;
-        if (window == shellTaskbar_ || GetAncestor(window, GA_ROOT) == shellTaskbar_)
+        if (window == shellTaskbar_) {
+            PostMessageW(foregroundHost_, WM_APP + 4, 0, 0);
             PostMessageW(foregroundHost_, WM_APP + 5, 0, 0);
+        } else if (GetAncestor(window, GA_ROOT) == shellTaskbar_) {
+            PostMessageW(foregroundHost_, WM_APP + 5, 0, 0);
+        }
     }
     void scan(bool force) {
         const auto target = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -137,7 +148,7 @@ private:
             DWORD process{};
             if (target && GetWindowThreadProcessId(target, &process) && process)
                 taskbarEvents_ = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, nullptr, shellLayout,
-                    0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+                    process, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         }
         RECT bounds{};
         if (target) GetWindowRect(target, &bounds);
@@ -270,6 +281,10 @@ private:
         case WM_CLOSE: PostQuitMessage(0); return 0;
         case WM_TIMER:
             if (w == RefreshTimer) { scan(false); tray_->flush(); }
+            if (w == VisibilityTimer) {
+                if (bar_ && bar_->refreshVisibility()) sync();
+                if (flyout_ && flyout_->visible() && !taskbarVisible(taskbar_)) flyout_->close();
+            }
             if (w == MetricsStart) { KillTimer(hwnd, MetricsStart); steady_ = sample(); }
             if (w == MetricsEnd) { KillTimer(hwnd, MetricsEnd); finishMetrics(); }
             if (w == TrayTimer) tray_->completed();
@@ -317,7 +332,7 @@ private:
     HWND hwnd_{}, taskbar_{};
     RECT bounds_{};
     inline static HWND foregroundHost_{}, shellTaskbar_{};
-    HWINEVENTHOOK foreground_{}, taskbarEvents_{};
+    HWINEVENTHOOK foreground_{}, moveSizeEnd_{}, minimize_{}, taskbarEvents_{};
     HDEVNOTIFY devNotify_{};
     UINT taskbarCreated_{}, showMessage_{};
     ULONGLONG lastScan_{};
